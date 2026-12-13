@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HamyonAI — Shaxsiy Moliya Boshqaruvi</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="wrapper">
+    <!-- Yuqori qism -->
+    <header class="header">
+      <div class="logo">
+        <div class="logo-badge">💎</div>
+        <div>
+          <h1>HamyonAI</h1>
+          <p>Shaxsiy byudjet va xarajatlar nazorati</p>
+        </div>
+      </div>
+      <div class="savings-pill" id="tejashFoizi">Tejash: 0%</div>
+    </header>
+
+    <!-- 3 ta asosiy karta -->
+    <section class="cards">
+      <div class="card balance-card">
+        <span>Joriy balans</span>
+        <h2 id="balans">0 so'm</h2>
+      </div>
+      <div class="card income-card">
+        <span>Jami kirim (+)</span>
+        <h3 id="kirimSumma">0 so'm</h3>
+      </div>
+      <div class="card expense-card">
+        <span>Jami chiqim (−)</span>
+        <h3 id="chiqimSumma">0 so'm</h3>
+      </div>
+    </section>
+
+    <!-- Asosiy ishchi maydon -->
+    <div class="main-grid">
+      <!-- Chap tomon: Yangi amaliyot qo'shish -->
+      <div class="panel">
+        <h3>Yangi amaliyot qo'shish</h3>
+        <form id="moliyaForm" onsubmit="qoshish(event)">
+          <div class="type-switch">
+            <label>
+              <input type="radio" name="turi" value="kirim" checked>
+              <span class="type-btn kirim-btn">+ Daromad</span>
+            </label>
+            <label>
+              <input type="radio" name="turi" value="chiqim">
+              <span class="type-btn chiqim-btn">− Xarajat</span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label>Nomi / Izoh</label>
+            <input type="text" id="nomiInput" placeholder="Masalan: Oylik, Tushlik, Yo'l kira" required>
+          </div>
+
+          <div class="field">
+            <label>Summa (so'm)</label>
+            <input type="number" id="summaInput" min="1" placeholder="50000" required>
+          </div>
+
+          <div class="field">
+            <label>Bo'lim (Kategoriya)</label>
+            <select id="bolimInput">
+              <option value="Maosh / Foyda">💼 Maosh / Foyda</option>
+              <option value="Oziq-ovqat">🍔 Oziq-ovqat</option>
+              <option value="Transport">🚕 Transport</option>
+              <option value="Ta'lim / Kurs">📚 Ta'lim / Kurs</option>
+              <option value="Texnika / O'yin">🎮 Texnika / O'yin</option>
+              <option value="Boshqa">📦 Boshqa</option>
+            </select>
+          </div>
+
+          <button type="submit" class="submit-btn">Ro'yxatga qo'shish</button>
+        </form>
+      </div>
+
+      <!-- O'ng tomon: Xarajatlar tahlili va Ro'yxat -->
+      <div class="right-col">
+        <!-- Kategoriya progress barlari -->
+        <div class="panel">
+          <h3>Xarajatlar taqsimoti</h3>
+          <div id="tahlilJoyi" class="bars-list">
+            <p class="empty-text">Hozircha xarajatlar kiritilmagan</p>
+          </div>
+        </div>
+
+        <!-- Oxirgi amaliyotlar -->
+        <div class="panel">
+          <div class="list-head">
+            <h3>Amaliyotlar tarixi</h3>
+            <button class="clear-link" onclick="hammasiniTozalash()">Tozalash</button>
+          </div>
+          <ul id="royxatJoyi" class="tx-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let amaliyotlar = JSON.parse(localStorage.getItem('hamyon_data') || '[]');
+
+    function yangila() {
+      let kirim = 0;
+      let chiqim = 0;
+      const bolimlar = {};
+
+      amaliyotlar.forEach(item => {
+        if (item.turi === 'kirim') {
+          kirim += item.summa;
+        } else {
+          chiqim += item.summa;
+          bolimlar[item.bolim] = (bolimlar[item.bolim] || 0) + item.summa;
+        }
+      });
+
+      const balans = kirim - chiqim;
+      const foiz = kirim > 0 ? Math.max(0, Math.round(((kirim - chiqim) / kirim) * 100)) : 0;
+
+      document.getElementById('balans').textContent = format(balans) + " so'm";
+      document.getElementById('kirimSumma').textContent = "+" + format(kirim) + " so'm";
+      document.getElementById('chiqimSumma').textContent = "−" + format(chiqim) + " so'm";
+      document.getElementById('tejashFoizi').textContent = `Tejash: ${foiz}%`;
+
+      chizTahlil(bolimlar, chiqim);
+      chizRoyxat();
+      localStorage.setItem('hamyon_data', JSON.stringify(amaliyotlar));
+    }
+
+    function qoshish(e) {
+      e.preventDefault();
+      const turi = document.querySelector('input[name="turi"]:checked').value;
+      const nomi = document.getElementById('nomiInput').value.trim();
+      const summa = Number(document.getElementById('summaInput').value);
+      const bolim = document.getElementById('bolimInput').value;
+
+      if (!nomi || summa <= 0) return;
+
+      amaliyotlar.unshift({
+        id: Date.now(),
+        turi,
+        nomi,
+        summa,
+        bolim,
+        sana: new Date().toLocaleDateString('uz-UZ')
+      });
+
+      document.getElementById('moliyaForm').reset();
+      yangila();
+    }
+
+    function ochirish(id) {
+      amaliyotlar = amaliyotlar.filter(a => a.id !== id);
+      yangila();
+    }
+
+    function hammasiniTozalash() {
+      amaliyotlar = [];
+      yangila();
+    }
+
+    function chizTahlil(bolimlar, jamiChiqim) {
+      const joy = document.getElementById('tahlilJoyi');
+      const kalitlar = Object.keys(bolimlar);
+
+      if (kalitlar.length === 0 || jamiChiqim === 0) {
+        joy.innerHTML = `<p class="empty-text">Xarajatlar qo'shilganda foizlar shu yerda ko'rinadi</p>`;
+        return;
+      }
+
+      joy.innerHTML = kalitlar.map(nom => {
+        const miqdor = bolimlar[nom];
+        const ulush = Math.round((miqdor / jamiChiqim) * 100);
+        return `
+          <div class="bar-item">
+            <div class="bar-info">
+              <span>${nom}</span>
+              <strong>${format(miqdor)} so'm (${ulush}%)</strong>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: ${ulush}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function chizRoyxat() {
+      const royxat = document.getElementById('royxatJoyi');
+      if (amaliyotlar.length === 0) {
+        royxat.innerHTML = `<p class="empty-text">Hozircha hech qanday yozuv yo'q</p>`;
+        return;
+      }
+
+      royxat.innerHTML = amaliyotlar.map(item => `
+        <li class="tx-item ${item.turi}">
+          <div>
+            <strong>${item.nomi}</strong>
+            <small>${item.bolim} • ${item.sana}</small>
+          </div>
+          <div class="tx-right">
+            <span>${item.turi === 'kirim' ? '+' : '−'}${format(item.summa)} so'm</span>
+            <button onclick="ochirish(${item.id})" title="O'chirish">×</button>
+          </div>
+        </li>
+      `).join('');
+    }
+
+    function format(n) {
+      return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    }
+
+    yangila();
+  </script>
+
+</body>
+</html>
